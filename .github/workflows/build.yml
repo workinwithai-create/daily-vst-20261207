@@ -1,0 +1,67 @@
+name: Build Aurora Sustain Choir
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [macos-latest, windows-latest]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup CMake
+        uses: jwlawson/actions-setup-cmake@v2
+
+      - name: Configure
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        run: cmake --build build --config Release
+
+      - name: Package artefacts
+        shell: bash
+        run: |
+          mkdir -p package
+          cd build/AuroraSustainChoir_artefacts/Release
+          if [ "${{ runner.os }}" = "macOS" ]; then
+            zip -r ../../../package/AuroraSustainChoir-macos-VST3.zip VST3 || true
+            zip -r ../../../package/AuroraSustainChoir-macos-Standalone.zip Standalone || true
+          else
+            powershell -Command "Compress-Archive -Path VST3 -DestinationPath ../../../package/AuroraSustainChoir-windows-VST3.zip -Force"
+            powershell -Command "Compress-Archive -Path Standalone -DestinationPath ../../../package/AuroraSustainChoir-windows-Standalone.zip -Force"
+          fi
+
+      - name: Upload artefacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: plugin-${{ matrix.os }}
+          path: package/*.zip
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all artefacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artefacts
+
+      - name: Create Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: Aurora Sustain Choir Build ${{ github.run_number }}
+          body: Automated build of Aurora Sustain Choir (daily VST instrument)
+          files: artefacts/**/*.zip
+          draft: false
+          prerelease: false

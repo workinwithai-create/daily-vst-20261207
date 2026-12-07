@@ -1,0 +1,8 @@
+build/
+*.user
+*.suo
+.vs/
+.DS_Store
+*.vst3
+*.app
+package/
